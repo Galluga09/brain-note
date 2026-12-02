@@ -1,13 +1,830 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Brain Note</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>뇌 구조 인터랙티브 정리 노트</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* 뇌 부위 호버 및 선택 애니메이션 */
+    .brain-region {
+      cursor: pointer;
+      transition: fill 0.25s ease, stroke 0.25s ease, stroke-width 0.25s ease, filter 0.25s ease, opacity 0.25s ease;
+    }
+
+    .brain-region:hover {
+      filter: brightness(1.04) drop-shadow(0 2px 6px rgba(15, 23, 42, 0.14));
+    }
+
+    .brain-region.active {
+      stroke-width: 3px;
+      filter: drop-shadow(0 3px 8px rgba(15, 23, 42, 0.22));
+    }
+
+    /* 전전두엽 피질 - 편도체 연결선 인터랙션 */
+    .neural-connection-group {
+      cursor: pointer;
+    }
+
+    .neural-connection-line {
+      transition: stroke 0.2s ease, stroke-width 0.2s ease, filter 0.2s ease;
+    }
+
+    .neural-connection-group:hover .neural-connection-line {
+      stroke: #0284c7;
+      stroke-width: 6.5px;
+      filter: drop-shadow(0 2px 6px rgba(2, 132, 199, 0.35));
+    }
+
+    .neural-connection-group:hover .neural-connection-line.severed {
+      stroke: #dc2626;
+      stroke-width: 6.5px;
+      filter: drop-shadow(0 2px 6px rgba(220, 38, 38, 0.35));
+    }
+
+    /* 핵심 영단어 플립 카드 스타일 */
+    .vocab-card-scene {
+      perspective: 900px;
+      cursor: pointer;
+    }
+
+    .vocab-card-inner {
+      display: grid;
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .vocab-card-scene.is-flipped .vocab-card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .vocab-card-face {
+      grid-area: 1 / 1;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .vocab-card-back {
+      transform: rotateY(180deg);
+    }
+  </style>
 </head>
-<body>
-    <h1>Brain Note</h1>
-    <p>나만의 뇌 정리 노트</p>
-    <p>생각을 정리하고, 지식을 연결하다.</p>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+  <!-- 상단 헤더 -->
+  <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <!-- 뇌 아이콘 SVG -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 3A3.5 3.5 0 0 0 6 6.5c0 .41.07.8.2 1.17A3.5 3.5 0 0 0 4 11c0 1.38.8 2.57 1.96 3.14A3.5 3.5 0 0 0 9.5 19H11V3H9.5Zm5 0A3.5 3.5 0 0 1 18 6.5c0 .41-.07.8-.2 1.17A3.5 3.5 0 0 1 20 11c0 1.38-.8 2.57-1.96 3.14A3.5 3.5 0 0 1 14.5 19H13V3h1.5Z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Brain Regions &amp; Functions</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">뇌 영역별 핵심 역할 파악 및 영어 지문 학습 노트</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs text-slate-500">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 font-medium">
+          <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+          <span>5 Core Regions</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 (노트 중심 단일 컬럼 레이아웃) -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
+
+    <!-- 1. 맨 위 큼직한 뇌 영역 선택 버튼 내비게이션 -->
+    <nav aria-label="뇌 영역 선택" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-3 sm:p-4">
+      <div class="flex items-center justify-between mb-2.5 px-1">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Select Brain Region (학습할 뇌 영역 선택)</span>
+        <span class="text-[11px] text-slate-400 hidden sm:inline">버튼이나 옆의 미니 뇌 그림을 클릭해 영역별 역할을 확인하세요</span>
+      </div>
+      <div id="region-pills" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <!-- JS에서 큼직한 뇌 영역 선택 버튼 동적 생성 -->
+      </div>
+    </nav>
+
+    <!-- 2. 메인 학습 노트 카드 (제목 옆에 작은 뇌 이미지 배치) -->
+    <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-8 flex flex-col gap-6">
+      
+      <!-- 대주제 헤더: 좌측 대주제 제목 + 우측 미니 뇌 구조 다이어그램 -->
+      <div class="pb-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <!-- 왼쪽: 선택된 뇌 영역 역할 배지, 영어 대주제, 한국어 부제 -->
+        <div class="flex-1">
+          <span id="note-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 mb-3">
+            <span id="note-badge-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="note-category">Memory Consolidation &amp; Learning</span>
+          </span>
+          <h2 id="note-title-en" class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+            Hippocampus
+          </h2>
+          <p id="note-title-ko" class="text-base sm:text-lg font-semibold text-slate-500 mt-1">
+            해마
+          </p>
+        </div>
+
+        <!-- 오른쪽: 제목 옆에 작게 배치된 미니 뇌 다이어그램 카드 -->
+        <div class="flex flex-col items-end gap-1.5 shrink-0">
+          <div id="diagram-stage" class="relative w-full sm:w-64 h-44 bg-gradient-to-b from-slate-50 to-slate-100/80 rounded-2xl border border-slate-200/80 overflow-hidden flex items-center justify-center shadow-2xs">
+            <svg id="brain-svg" viewBox="120 45 335 320" class="w-full h-full select-none" aria-label="미니 뇌 구조 다이어그램">
+              <defs>
+                <radialGradient id="bgGlow" cx="50%" cy="48%" r="48%">
+                  <stop offset="0%" stop-color="#e0e7ff" stop-opacity="0.55" />
+                  <stop offset="100%" stop-color="#f8fafc" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+
+              <!-- 은은한 배경 원형 빛 -->
+              <circle cx="285" cy="200" r="145" fill="url(#bgGlow)" />
+
+              <!-- 사람(Human) 두상 실루엣 -->
+              <g id="layer-human">
+                <path d="M 185 390
+                         C 188 355, 198 335, 196 312
+                         C 172 308, 152 298, 148 278
+                         C 146 268, 152 260, 147 252
+                         C 141 245, 145 238, 151 232
+                         C 138 225, 132 216, 142 204
+                         C 150 194, 158 176, 162 152
+                         C 170 94, 225 54, 298 56
+                         C 374 58, 426 108, 424 182
+                         C 422 238, 396 276, 366 306
+                         C 356 316, 355 348, 365 390 Z"
+                      fill="#e2e8f0" fill-opacity="0.6" stroke="#cbd5e1" stroke-width="2.5" stroke-linejoin="round" />
+              </g>
+
+              <!-- 뇌 본체 및 5개 핵심 영역 -->
+              <g id="brain-core" transform="translate(15, 6)">
+                <!-- 뇌간 & 소뇌 (배경 보조 구조) -->
+                <path d="M 278 242 C 282 276, 286 306, 296 326 L 318 322 C 310 298, 308 270, 308 242 Z"
+                      fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8" />
+                <path d="M 308 228 C 344 224, 376 242, 372 268 C 368 292, 336 298, 310 284 Z"
+                      fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8" />
+
+                <!-- 영역 A: 대뇌 피질 (Cerebral Cortex) -->
+                <path id="region-cerebral_cortex"
+                      class="brain-region"
+                      onclick="selectRegion('cerebral_cortex')"
+                      d="M 218 112
+                         C 242 84, 288 76, 332 88
+                         C 376 100, 404 138, 398 182
+                         C 394 210, 374 230, 344 232
+                         C 324 212, 296 202, 266 204
+                         C 246 184, 232 152, 218 112 Z"
+                      fill="#bae6fd" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" />
+
+                <!-- 대뇌 피질 주름 디테일 -->
+                <path d="M 255 104 C 274 114, 294 106, 312 116 M 322 104 C 342 118, 362 116, 374 134 M 278 140 C 304 148, 332 140, 358 156 M 302 174 C 328 182, 354 176, 374 190"
+                      fill="none" stroke="#0284c7" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round" pointer-events="none" />
+
+                <!-- 영역 B: 전전두엽 피질 (Prefrontal Cortex) -->
+                <path id="region-prefrontal_cortex"
+                      class="brain-region"
+                      onclick="selectRegion('prefrontal_cortex')"
+                      d="M 218 112
+                         C 184 128, 166 164, 174 198
+                         C 180 222, 204 234, 234 230
+                         C 246 218, 256 210, 266 204
+                         C 246 184, 232 152, 218 112 Z"
+                      fill="#c7d2fe" stroke="#6366f1" stroke-width="2" stroke-linejoin="round" />
+
+                <!-- 전전두엽 주름 디테일 -->
+                <path d="M 192 156 C 208 162, 222 158, 234 166 M 188 188 C 206 194, 224 190, 240 196"
+                      fill="none" stroke="#4338ca" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round" pointer-events="none" />
+
+                <!-- 영역 C: 간뇌 (Diencephalon) -->
+                <ellipse id="region-diencephalon"
+                         class="brain-region"
+                         onclick="selectRegion('diencephalon')"
+                         cx="288" cy="186" rx="34" ry="22"
+                         fill="#fde68a" stroke="#f59e0b" stroke-width="2" />
+
+                <!-- 영역 D: 해마 (Hippocampus) -->
+                <path id="region-hippocampus"
+                      class="brain-region"
+                      onclick="handleHippocampusClick(event)"
+                      onmouseenter="showHippocampusBubble(event)"
+                      onmousemove="moveHippocampusBubble(event)"
+                      onmouseleave="hideHippocampusBubble()"
+                      d="M 252 214
+                         C 268 202, 304 202, 322 218
+                         C 334 228, 328 246, 310 248
+                         C 294 250, 286 234, 270 234
+                         C 256 234, 244 224, 252 214 Z"
+                      fill="#a7f3d0" stroke="#10b981" stroke-width="2" stroke-linejoin="round" />
+
+                <!-- 영역 E: 편도체 (Amygdala) -->
+                <circle id="region-amygdala"
+                        class="brain-region"
+                        onclick="selectRegion('amygdala')"
+                        cx="244" cy="224" r="14"
+                        fill="#fecdd3" stroke="#f43f5e" stroke-width="2" />
+
+                <!-- 전전두엽 피질(Prefrontal Cortex) ↔ 편도체(Amygdala) 연결선 -->
+                <g id="prefrontal-amygdala-connection"
+                   class="neural-connection-group"
+                   onmouseenter="showConnectionTooltip(event)"
+                   onmousemove="moveConnectionTooltip(event)"
+                   onmouseleave="hideConnectionTooltip()">
+                  <!-- 마우스 호버를 쉽게 잡기 위한 투명 히트 영역 -->
+                  <line x1="206" y1="176" x2="244" y2="224" stroke="transparent" stroke-width="20" />
+
+                  <!-- 정상 연결 상태: 단순한 굵은 실선 -->
+                  <line id="connection-intact-line"
+                        class="neural-connection-line"
+                        x1="206" y1="176" x2="244" y2="224"
+                        stroke="#334155" stroke-width="5" stroke-linecap="round" />
+
+                  <!-- 수면 부족 ON 상태: 중간이 끊어진 두 조각의 붉은 선 -->
+                  <g id="connection-severed-group" class="hidden">
+                    <line class="neural-connection-line severed"
+                          x1="206" y1="176" x2="220" y2="194"
+                          stroke="#ef4444" stroke-width="5" stroke-linecap="round" />
+                    <line class="neural-connection-line severed"
+                          x1="230" y1="206" x2="244" y2="224"
+                          stroke="#ef4444" stroke-width="5" stroke-linecap="round" />
+                  </g>
+                </g>
+              </g>
+            </svg>
+
+            <!-- 수면 부족 ON/OFF 미니 토글 버튼 (미니 이미지 좌측 상단 배치) -->
+            <button type="button" id="btn-sleep-deprivation" onclick="toggleSleepDeprivation()"
+              class="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200/90 bg-white/90 backdrop-blur-xs text-slate-600 hover:bg-white hover:text-slate-900 transition-all shadow-2xs">
+              <span id="sleep-dot" class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
+              <span id="sleep-label">수면 부족 OFF</span>
+            </button>
+
+            <!-- 연결선 호버 시 나타나는 작은 팝업창 (툴팁) -->
+            <div id="connection-tooltip"
+                 class="hidden absolute z-20 pointer-events-none max-w-[215px] rounded-xl bg-slate-900/95 text-white px-3 py-2 shadow-lg border border-slate-700/80 backdrop-blur-xs">
+              <div class="flex items-center gap-1 text-[10px] font-bold text-sky-300" id="tooltip-title">
+                <span>🔗</span>
+                <span>Prefrontal Cortex ↔ Amygdala</span>
+              </div>
+              <p id="tooltip-desc" class="text-[11px] text-slate-200 leading-snug mt-0.5">
+                전전두엽 피질과 편도체 사이의 신경 연결 경로입니다.
+              </p>
+            </div>
+
+            <!-- 수면 부족 시 해마 호버 말풍선 (물음표) -->
+            <div id="hippocampus-question-bubble"
+                 class="hidden absolute z-20 pointer-events-none">
+              <div class="relative flex items-center justify-center w-8 h-8 rounded-full bg-amber-500 text-white font-extrabold text-base shadow-md border-2 border-white">
+                ?
+                <span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-amber-500 border-r-2 border-b-2 border-white rotate-45"></span>
+              </div>
+            </div>
+
+            <!-- 수면 부족 시 해마 클릭 후 나타나는 관련 메모 팝업 -->
+            <div id="hippocampus-sleep-memo"
+                 class="hidden absolute inset-x-2.5 bottom-2.5 z-30 rounded-xl bg-white/95 backdrop-blur-xs border border-amber-300 shadow-lg p-3 text-left">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700">
+                  <span>💤</span>
+                  <span>Hippocampus &amp; Sleep Deprivation</span>
+                </span>
+                <button type="button" onclick="closeHippocampusMemo(event)"
+                  class="text-slate-400 hover:text-slate-700 text-xs font-bold px-1 rounded" aria-label="메모 닫기">
+                  ✕
+                </button>
+              </div>
+              <p id="hippocampus-memo-content" class="text-[11px] text-slate-600 leading-snug">
+                수면 부족 시 해마의 활동 변화에 대한 메모 내용을 여기에 입력할 수 있습니다.
+              </p>
+            </div>
+          </div>
+          <span class="text-[11px] text-slate-400 pr-1">그림 속 부위를 직접 클릭할 수도 있습니다</span>
+        </div>
+      </div>
+
+      <!-- 소주제 1: 핵심 영단어 (Vocabulary) -->
+      <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <span>Key Vocabulary (핵심 영단어)</span>
+          </h3>
+          <span class="text-[11px] text-slate-400">카드를 클릭하면 한국어 뜻으로 뒤집힙니다</span>
+        </div>
+        <div id="note-vocab-list" class="flex flex-wrap gap-2.5">
+          <!-- JS에서 핵심 영단어 플립 카드 렌더링 -->
+        </div>
+      </div>
+
+      <!-- 소주제 2: 영어 지문 핵심 내용 정리 (영역의 역할) + 한국어 해설 토글 -->
+      <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 p-4 sm:p-5 flex flex-col gap-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+            <span>Role &amp; Summary (영역의 핵심 역할 정리)</span>
+          </h3>
+
+          <!-- 한국어 해설 켜기/끄기 버튼 -->
+          <button type="button" id="btn-toggle-korean" onclick="toggleKoreanExplanation()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 transition-all shadow-2xs">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m10.5 21 5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 0 1 6-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m9.334-12.138c.896.061 1.785.147 2.666.257m-4.589 8.495a18.023 18.023 0 0 1-3.827-5.802" />
+            </svg>
+            <span id="korean-toggle-label">한국어 해설 켜기</span>
+          </button>
+        </div>
+
+        <!-- 영어 전용 핵심 내용 본문 -->
+        <div id="note-english-summary" class="text-sm sm:text-base text-slate-800 leading-relaxed bg-white rounded-xl p-4 sm:p-5 border border-slate-200/70 space-y-2.5">
+          <!-- JS에서 영어 지문 핵심 정리 렌더링 -->
+        </div>
+
+        <!-- 한국어 해설 박스 (토글 시 표시) -->
+        <div id="note-korean-box" class="hidden rounded-xl bg-indigo-50/70 border border-indigo-200/80 p-4 sm:p-5 text-sm text-slate-700 leading-relaxed">
+          <div class="flex items-center gap-1.5 text-xs font-bold text-indigo-700 mb-2">
+            <span>🇰🇷 한국어 해설</span>
+          </div>
+          <div id="note-korean-summary" class="space-y-2">
+            <!-- JS에서 한국어 해설 렌더링 -->
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    // 1. 뇌 부위별 데이터 (파스텔 비활성 색상 & 선명한 활성 색상 포함)
+    const BRAIN_REGIONS = {
+      prefrontal_cortex: {
+        id: 'prefrontal_cortex',
+        nameEn: 'Prefrontal Cortex',
+        nameKo: '전전두엽 피질',
+        category: 'Executive Function & Impulse Control',
+        activeFill: '#4f46e5',
+        activeStroke: '#312e81',
+        pastelFill: '#e0e7ff',
+        pastelStroke: '#a5b4fc',
+        badgeBg: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
+        dotColor: 'bg-indigo-500',
+        pillActive: 'bg-indigo-600 text-white border-indigo-600 shadow-sm',
+        vocab: [
+          { word: 'rational', meaning: '이성적인, 합리적인' },
+          { word: 'logical thoughts', meaning: '논리적 사고' },
+          { word: 'brake pedal', meaning: '브레이크 페달 (감정·충동 조절)' }
+        ],
+        englishSummary: [],
+        koreanSummary: []
+      },
+      cerebral_cortex: {
+        id: 'cerebral_cortex',
+        nameEn: 'Cerebral Cortex',
+        nameKo: '대뇌 피질',
+        category: 'Conscious Thought & Sensory Processing',
+        activeFill: '#0284c7',
+        activeStroke: '#0c4a6e',
+        pastelFill: '#e0f2fe',
+        pastelStroke: '#7dd3fc',
+        badgeBg: 'bg-sky-50 text-sky-700 border-sky-200/80',
+        dotColor: 'bg-sky-500',
+        pillActive: 'bg-sky-600 text-white border-sky-600 shadow-sm',
+        vocab: [
+          { word: 'thinking function', meaning: '사고 기능 (이성적·인지적 사고 작용)' }
+        ],
+        englishSummary: [],
+        koreanSummary: []
+      },
+      amygdala: {
+        id: 'amygdala',
+        nameEn: 'Amygdala',
+        nameKo: '편도체',
+        category: 'Emotion & Threat Detection',
+        activeFill: '#e11d48',
+        activeStroke: '#881337',
+        pastelFill: '#ffe4e6',
+        pastelStroke: '#fda4af',
+        badgeBg: 'bg-rose-50 text-rose-700 border-rose-200/80',
+        dotColor: 'bg-rose-500',
+        pillActive: 'bg-rose-600 text-white border-rose-600 shadow-sm',
+        vocab: [
+          { word: 'emotional reaction', meaning: '감정적 반응' },
+          { word: 'gas pedal', meaning: '가속 페달 (감정·위협 반응 촉진)' }
+        ],
+        englishSummary: [],
+        koreanSummary: []
+      },
+      diencephalon: {
+        id: 'diencephalon',
+        nameEn: 'Diencephalon',
+        nameKo: '간뇌',
+        category: 'Sensory Relay & Homeostasis',
+        activeFill: '#d97706',
+        activeStroke: '#78350f',
+        pastelFill: '#fef3c7',
+        pastelStroke: '#fcd34d',
+        badgeBg: 'bg-amber-50 text-amber-700 border-amber-200/80',
+        dotColor: 'bg-amber-500',
+        pillActive: 'bg-amber-600 text-white border-amber-600 shadow-sm',
+        vocab: [
+          { word: 'impulse', meaning: '충동, 자극 전달' },
+          { word: 'emotion', meaning: '감정, 정서' },
+          { word: 'feeling', meaning: '느낌, 감각' }
+        ],
+        englishSummary: [
+          '• Impulses, emotions, and feelings are located in this region.',
+          '• Animals, such as mammals and birds, also have a well-developed diencephalon.'
+        ],
+        koreanSummary: [
+          '• 충동, 감정, 그리고 느낌은 이 영역(간뇌)에 자리 잡고 있습니다.',
+          '• 포유류와 조류 같은 동물들 역시 잘 발달된 간뇌를 가지고 있습니다.'
+        ]
+      },
+      hippocampus: {
+        id: 'hippocampus',
+        nameEn: 'Hippocampus',
+        nameKo: '해마',
+        category: 'Memory Consolidation & Learning',
+        activeFill: '#059669',
+        activeStroke: '#064e3b',
+        pastelFill: '#d1fae5',
+        pastelStroke: '#6ee7b7',
+        badgeBg: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+        dotColor: 'bg-emerald-500',
+        pillActive: 'bg-emerald-600 text-white border-emerald-600 shadow-sm',
+        vocab: [
+          { word: 'storage', meaning: '저장소 (기억 저장)' }
+        ],
+        englishSummary: [],
+        koreanSummary: []
+      }
+    };
+
+    const REGION_ORDER = [
+      'prefrontal_cortex',
+      'cerebral_cortex',
+      'amygdala',
+      'diencephalon',
+      'hippocampus'
+    ];
+
+    let currentRegionId = 'hippocampus';
+    let showKoreanExplanation = false;
+    let isSleepDeprived = false;
+    let isHippocampusMemoOpen = false;
+
+    // 2. 수면 부족 ON/OFF 토글
+    function toggleSleepDeprivation() {
+      isSleepDeprived = !isSleepDeprived;
+      if (!isSleepDeprived) {
+        isHippocampusMemoOpen = false;
+        hideHippocampusBubble();
+        const memoBox = document.getElementById('hippocampus-sleep-memo');
+        if (memoBox) memoBox.classList.add('hidden');
+      }
+      renderSleepDeprivationState();
+      updateRegionVisuals();
+    }
+
+    function renderSleepDeprivationState() {
+      const btn = document.getElementById('btn-sleep-deprivation');
+      const dot = document.getElementById('sleep-dot');
+      const label = document.getElementById('sleep-label');
+      const intactLine = document.getElementById('connection-intact-line');
+      const severedGroup = document.getElementById('connection-severed-group');
+      const tooltipTitle = document.getElementById('tooltip-title');
+      const tooltipDesc = document.getElementById('tooltip-desc');
+
+      if (!btn || !dot || !label) return;
+
+      if (isSleepDeprived) {
+        btn.className = 'absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-rose-300 bg-rose-50/95 backdrop-blur-xs text-rose-700 hover:bg-rose-100 transition-all shadow-2xs';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse';
+        label.textContent = '수면 부족 ON';
+
+        if (intactLine) intactLine.classList.add('hidden');
+        if (severedGroup) severedGroup.classList.remove('hidden');
+
+        if (tooltipTitle) {
+          tooltipTitle.className = 'flex items-center gap-1 text-[10px] font-bold text-rose-300';
+          tooltipTitle.innerHTML = '<span>⚠️</span><span>Connection Severed</span>';
+        }
+        if (tooltipDesc) {
+          tooltipDesc.textContent = '수면 부족으로 전전두엽 피질과 편도체 사이의 연결이 끊어졌습니다.';
+        }
+      } else {
+        btn.className = 'absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200/90 bg-white/90 backdrop-blur-xs text-slate-600 hover:bg-white hover:text-slate-900 transition-all shadow-2xs';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-300';
+        label.textContent = '수면 부족 OFF';
+
+        if (intactLine) intactLine.classList.remove('hidden');
+        if (severedGroup) severedGroup.classList.add('hidden');
+
+        if (tooltipTitle) {
+          tooltipTitle.className = 'flex items-center gap-1 text-[10px] font-bold text-sky-300';
+          tooltipTitle.innerHTML = '<span>🔗</span><span>Prefrontal Cortex ↔ Amygdala</span>';
+        }
+        if (tooltipDesc) {
+          tooltipDesc.textContent = '전전두엽 피질과 편도체 사이의 신경 연결 경로입니다.';
+        }
+      }
+    }
+
+    // 3. 전전두엽 피질 ↔ 편도체 연결선 툴팁 제어
+    function showConnectionTooltip(event) {
+      const tooltip = document.getElementById('connection-tooltip');
+      if (!tooltip) return;
+      tooltip.classList.remove('hidden');
+      moveConnectionTooltip(event);
+    }
+
+    function moveConnectionTooltip(event) {
+      const stage = document.getElementById('diagram-stage');
+      const tooltip = document.getElementById('connection-tooltip');
+      if (!stage || !tooltip) return;
+
+      const rect = stage.getBoundingClientRect();
+      const offsetX = event.clientX - rect.left;
+      const offsetY = event.clientY - rect.top;
+
+      const tooltipWidth = tooltip.offsetWidth || 190;
+      const tooltipHeight = tooltip.offsetHeight || 64;
+
+      const left = Math.min(Math.max(8, offsetX + 10), rect.width - tooltipWidth - 8);
+      const top = Math.min(Math.max(8, offsetY - tooltipHeight / 2), rect.height - tooltipHeight - 8);
+
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    }
+
+    function hideConnectionTooltip() {
+      const tooltip = document.getElementById('connection-tooltip');
+      if (tooltip) tooltip.classList.add('hidden');
+    }
+
+    // 3-1. 수면 부족 시 해마 말풍선(?) 및 클릭 메모 제어
+    function showHippocampusBubble(event) {
+      if (!isSleepDeprived) return;
+      const bubble = document.getElementById('hippocampus-question-bubble');
+      if (!bubble) return;
+      bubble.classList.remove('hidden');
+      moveHippocampusBubble(event);
+    }
+
+    function moveHippocampusBubble(event) {
+      if (!isSleepDeprived) return;
+      const stage = document.getElementById('diagram-stage');
+      const bubble = document.getElementById('hippocampus-question-bubble');
+      if (!stage || !bubble) return;
+
+      const rect = stage.getBoundingClientRect();
+      const offsetX = event.clientX - rect.left;
+      const offsetY = event.clientY - rect.top;
+
+      const left = Math.min(Math.max(8, offsetX - 16), rect.width - 40);
+      const top = Math.min(Math.max(8, offsetY - 42), rect.height - 44);
+
+      bubble.style.left = `${left}px`;
+      bubble.style.top = `${top}px`;
+    }
+
+    function hideHippocampusBubble() {
+      const bubble = document.getElementById('hippocampus-question-bubble');
+      if (bubble) bubble.classList.add('hidden');
+    }
+
+    function handleHippocampusClick(event) {
+      if (event) event.stopPropagation();
+
+      if (isSleepDeprived) {
+        if (currentRegionId === 'hippocampus') {
+          isHippocampusMemoOpen = !isHippocampusMemoOpen;
+        } else {
+          selectRegion('hippocampus');
+          isHippocampusMemoOpen = true;
+        }
+        renderHippocampusMemo();
+      } else {
+        selectRegion('hippocampus');
+      }
+    }
+
+    function renderHippocampusMemo() {
+      const memoBox = document.getElementById('hippocampus-sleep-memo');
+      if (!memoBox) return;
+      if (isSleepDeprived && isHippocampusMemoOpen) {
+        memoBox.classList.remove('hidden');
+      } else {
+        memoBox.classList.add('hidden');
+      }
+    }
+
+    function closeHippocampusMemo(event) {
+      if (event) event.stopPropagation();
+      isHippocampusMemoOpen = false;
+      renderHippocampusMemo();
+    }
+
+    // 4. 뇌 부위 선택 및 SVG 파스텔/진한 색상 업데이트
+    function selectRegion(regionId) {
+      if (!BRAIN_REGIONS[regionId]) return;
+      currentRegionId = regionId;
+
+      if (regionId !== 'hippocampus') {
+        isHippocampusMemoOpen = false;
+        renderHippocampusMemo();
+      }
+
+      updateRegionVisuals();
+      renderRegionPills();
+      renderNoteContent();
+    }
+
+    function updateRegionVisuals() {
+      REGION_ORDER.forEach(id => {
+        const el = document.getElementById(`region-${id}`);
+        const data = BRAIN_REGIONS[id];
+        if (!el || !data) return;
+
+        const isSelected = id === currentRegionId;
+
+        if (id === 'hippocampus' && isSleepDeprived) {
+          el.setAttribute('fill', isSelected ? '#ea580c' : '#fed7aa');
+          el.setAttribute('stroke', isSelected ? '#9a3412' : '#fb923c');
+          if (isSelected) {
+            el.classList.add('active');
+          } else {
+            el.classList.remove('active');
+          }
+          return;
+        }
+
+        if (isSelected) {
+          el.setAttribute('fill', data.activeFill);
+          el.setAttribute('stroke', data.activeStroke);
+          el.classList.add('active');
+        } else {
+          el.setAttribute('fill', data.pastelFill);
+          el.setAttribute('stroke', data.pastelStroke);
+          el.classList.remove('active');
+        }
+      });
+    }
+
+    // 5. 맨 위 큼직한 뇌 영역 선택 버튼 렌더링
+    function renderRegionPills() {
+      const container = document.getElementById('region-pills');
+      if (!container) return;
+
+      container.innerHTML = '';
+      REGION_ORDER.forEach(id => {
+        const data = BRAIN_REGIONS[id];
+        const isSelected = id === currentRegionId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => selectRegion(id);
+
+        btn.className = isSelected
+          ? `flex flex-col items-start justify-center px-3.5 py-2.5 rounded-xl border transition-all text-left ${data.pillActive}`
+          : 'flex flex-col items-start justify-center px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/80 text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-all text-left';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center gap-2 w-full';
+
+        const dot = document.createElement('span');
+        dot.className = isSelected
+          ? 'w-2.5 h-2.5 rounded-full bg-white shrink-0'
+          : `w-2.5 h-2.5 rounded-full ${data.dotColor} shrink-0`;
+
+        const labelEn = document.createElement('span');
+        labelEn.className = 'text-xs sm:text-sm font-bold leading-tight truncate';
+        labelEn.textContent = data.nameEn;
+
+        const labelKo = document.createElement('span');
+        labelKo.className = isSelected
+          ? 'text-[11px] font-medium text-white/85 mt-0.5 pl-4'
+          : 'text-[11px] font-medium text-slate-400 mt-0.5 pl-4';
+        labelKo.textContent = data.nameKo;
+
+        topRow.appendChild(dot);
+        topRow.appendChild(labelEn);
+        btn.appendChild(topRow);
+        btn.appendChild(labelKo);
+        container.appendChild(btn);
+      });
+    }
+
+    // 6. 우측 정리 노트 내용 렌더링
+    function renderNoteContent() {
+      const data = BRAIN_REGIONS[currentRegionId];
+      if (!data) return;
+
+      const badge = document.getElementById('note-badge');
+      const badgeDot = document.getElementById('note-badge-dot');
+      const category = document.getElementById('note-category');
+      const titleEn = document.getElementById('note-title-en');
+      const titleKo = document.getElementById('note-title-ko');
+      const vocabList = document.getElementById('note-vocab-list');
+      const englishSummary = document.getElementById('note-english-summary');
+      const koreanSummary = document.getElementById('note-korean-summary');
+
+      if (badge) badge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border mb-2 ${data.badgeBg}`;
+      if (badgeDot) badgeDot.className = `w-2 h-2 rounded-full ${data.dotColor}`;
+      if (category) category.textContent = data.category;
+      if (titleEn) titleEn.textContent = data.nameEn;
+      if (titleKo) titleKo.textContent = data.nameKo;
+
+      // 핵심 영단어 플립 카드 (앞면: 영어 / 클릭 시 뒤집힘 -> 뒷면: 한국어)
+      if (vocabList) {
+        vocabList.innerHTML = '';
+        if (data.vocab && data.vocab.length > 0) {
+          data.vocab.forEach(item => {
+            const cardScene = document.createElement('button');
+            cardScene.type = 'button';
+            cardScene.className = 'vocab-card-scene group text-left focus:outline-none';
+            cardScene.setAttribute('aria-label', `${item.word} 카드 뒤집기`);
+            cardScene.onclick = () => {
+              cardScene.classList.toggle('is-flipped');
+            };
+
+            cardScene.innerHTML = `
+              <div class="vocab-card-inner">
+                <!-- 앞면: 영어 키워드 -->
+                <div class="vocab-card-face inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200/90 text-xs sm:text-sm font-bold text-slate-800 shadow-2xs group-hover:border-indigo-300 group-hover:shadow-sm transition-colors">
+                  <span>${item.word}</span>
+                  <svg class="w-3.5 h-3.5 text-slate-300 group-hover:text-indigo-400 transition-colors shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                  </svg>
+                </div>
+                <!-- 뒷면: 한국어 뜻 -->
+                <div class="vocab-card-face vocab-card-back inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-indigo-600 border border-indigo-600 text-xs sm:text-sm font-semibold text-white shadow-sm">
+                  <span>${item.meaning}</span>
+                </div>
+              </div>
+            `;
+            vocabList.appendChild(cardScene);
+          });
+        } else {
+          vocabList.innerHTML = '<p class="text-xs text-slate-400 py-1">아직 입력된 핵심 영단어가 없습니다.</p>';
+        }
+      }
+
+      // 영어 지문 핵심 내용 정리 (영어 전용)
+      if (englishSummary) {
+        if (data.englishSummary && data.englishSummary.length > 0) {
+          englishSummary.innerHTML = data.englishSummary
+            .map(line => `<p>${line}</p>`)
+            .join('');
+        } else {
+          englishSummary.innerHTML = '<p class="text-xs text-slate-400">아직 입력된 영어 지문 핵심 내용이 없습니다.</p>';
+        }
+      }
+
+      // 한국어 해설
+      if (koreanSummary) {
+        if (data.koreanSummary && data.koreanSummary.length > 0) {
+          koreanSummary.innerHTML = data.koreanSummary
+            .map(line => `<p>${line}</p>`)
+            .join('');
+        } else {
+          koreanSummary.innerHTML = '<p class="text-xs text-slate-400">아직 입력된 한국어 해설이 없습니다.</p>';
+        }
+      }
+    }
+
+    // 7. 한국어 해설 켜기/끄기 토글
+    function toggleKoreanExplanation() {
+      showKoreanExplanation = !showKoreanExplanation;
+      const box = document.getElementById('note-korean-box');
+      const label = document.getElementById('korean-toggle-label');
+      const btn = document.getElementById('btn-toggle-korean');
+
+      if (!box || !label || !btn) return;
+
+      if (showKoreanExplanation) {
+        box.classList.remove('hidden');
+        label.textContent = '한국어 해설 끄기';
+        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white border border-indigo-600 hover:bg-indigo-700 transition-all shadow-2xs';
+      } else {
+        box.classList.add('hidden');
+        label.textContent = '한국어 해설 켜기';
+        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 transition-all shadow-2xs';
+      }
+    }
+
+    // 초기 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSleepDeprivationState();
+      selectRegion('hippocampus');
+    });
+  </script>
 </body>
 </html>
