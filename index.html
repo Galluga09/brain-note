@@ -138,6 +138,14 @@
         <!-- 오른쪽: 제목 옆에 작게 배치된 미니 뇌 다이어그램 카드 -->
         <div class="flex flex-col items-end gap-1.5 shrink-0">
           <div id="diagram-stage" class="relative w-full sm:w-64 h-44 bg-gradient-to-b from-slate-50 to-slate-100/80 rounded-2xl border border-slate-200/80 overflow-hidden flex items-center justify-center shadow-2xs">
+            <!-- 수면 부족 ON/OFF 토글 버튼 (좌측 상단) -->
+            <button type="button" id="btn-sleep-deprivation" onclick="toggleSleepDeprivation()"
+              class="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200/90 bg-white/90 backdrop-blur-xs text-slate-600 hover:bg-white hover:text-slate-900 transition-all shadow-2xs"
+              title="수면 부족 상태 전환">
+              <span id="sleep-dot" class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
+              <span id="sleep-label">Sleep Deprivation OFF</span>
+            </button>
+
             <svg id="brain-svg" viewBox="120 45 335 320" class="w-full h-full select-none" aria-label="미니 뇌 구조 다이어그램">
               <defs>
                 <radialGradient id="bgGlow" cx="50%" cy="48%" r="48%">
@@ -235,9 +243,10 @@
                 <!-- 전전두엽 피질(Prefrontal Cortex) ↔ 편도체(Amygdala) 연결선 -->
                 <g id="prefrontal-amygdala-connection"
                    class="neural-connection-group"
-                   onmouseenter="showConnectionTooltip(event)"
-                   onmousemove="moveConnectionTooltip(event)"
-                   onmouseleave="hideConnectionTooltip()">
+                   onclick="handleConnectionClick(event)"
+                   onmouseenter="showConnectionBubble(event)"
+                   onmousemove="moveConnectionBubble(event)"
+                   onmouseleave="hideConnectionBubble()">
                   <!-- 마우스 호버를 쉽게 잡기 위한 투명 히트 영역 -->
                   <line x1="206" y1="176" x2="244" y2="224" stroke="transparent" stroke-width="20" />
 
@@ -255,27 +264,39 @@
                     <line class="neural-connection-line severed"
                           x1="230" y1="206" x2="244" y2="224"
                           stroke="#ef4444" stroke-width="5" stroke-linecap="round" />
+                    <!-- 끊어진 지점 강조 배지 (X 표시) -->
+                    <circle cx="225" cy="200" r="6.5" fill="#ffffff" stroke="#ef4444" stroke-width="1.8" />
+                    <path d="M 222.5 197.5 L 227.5 202.5 M 227.5 197.5 L 222.5 202.5"
+                          stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" />
                   </g>
                 </g>
               </g>
             </svg>
 
-            <!-- 수면 부족 ON/OFF 미니 토글 버튼 (미니 이미지 좌측 상단 배치) -->
-            <button type="button" id="btn-sleep-deprivation" onclick="toggleSleepDeprivation()"
-              class="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200/90 bg-white/90 backdrop-blur-xs text-slate-600 hover:bg-white hover:text-slate-900 transition-all shadow-2xs">
-              <span id="sleep-dot" class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-              <span id="sleep-label">Sleep Deprivation OFF</span>
-            </button>
-
-            <!-- 연결선 호버 시 나타나는 작은 팝업창 (툴팁) -->
-            <div id="connection-tooltip"
-                 class="hidden absolute z-20 pointer-events-none max-w-[215px] rounded-xl bg-slate-900/95 text-white px-3 py-2 shadow-lg border border-slate-700/80 backdrop-blur-xs">
-              <div class="flex items-center gap-1 text-[10px] font-bold text-sky-300" id="tooltip-title">
-                <span>🔗</span>
-                <span>Prefrontal Cortex ↔ Amygdala</span>
+            <!-- 연결선 호버 시 나타나는 작은 말풍선 (아이콘) -->
+            <div id="connection-question-bubble"
+                 class="hidden absolute z-20 pointer-events-none">
+              <div id="connection-bubble-badge" class="relative flex items-center justify-center w-8 h-8 rounded-full bg-sky-600 text-white font-extrabold text-sm shadow-md border-2 border-white">
+                <span id="connection-bubble-icon">🔗</span>
+                <span id="connection-bubble-arrow" class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-sky-600 border-r-2 border-b-2 border-white rotate-45"></span>
               </div>
-              <p id="tooltip-desc" class="text-[11px] text-slate-200 leading-snug mt-0.5">
-                전전두엽 피질과 편도체 사이의 신경 연결 경로입니다.
+            </div>
+
+            <!-- 연결선 클릭 후 나타나는 관련 메모 팝업 -->
+            <div id="connection-memo"
+                 class="hidden absolute inset-x-2.5 bottom-2.5 z-30 rounded-xl bg-white/95 backdrop-blur-xs border border-sky-300 shadow-lg p-3 text-left">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span id="connection-memo-title" class="inline-flex items-center gap-1 text-[11px] font-bold text-sky-700">
+                  <span>🔗</span>
+                  <span>Prefrontal Cortex ↔ Amygdala</span>
+                </span>
+                <button type="button" onclick="closeConnectionMemo(event)"
+                  class="text-slate-400 hover:text-slate-700 text-xs font-bold px-1 rounded" aria-label="메모 닫기">
+                  ✕
+                </button>
+              </div>
+              <p id="connection-memo-content" class="text-[11px] font-semibold text-slate-700 leading-snug">
+                a strong coupling between the prefrontal cortex and the amygdala
               </p>
             </div>
 
@@ -301,8 +322,8 @@
                   ✕
                 </button>
               </div>
-              <p id="hippocampus-memo-content" class="text-[11px] text-slate-600 leading-snug">
-                수면 부족 시 해마의 활동 변화에 대한 메모 내용을 여기에 입력할 수 있습니다.
+              <p id="hippocampus-memo-content" class="text-[11px] font-semibold text-slate-700 leading-snug">
+                interference forgetting
               </p>
             </div>
           </div>
@@ -413,8 +434,16 @@
           { word: 'logical thoughts', meaning: '논리적 사고' },
           { word: 'brake pedal', meaning: '브레이크 페달 (감정·충동 조절)' }
         ],
-        englishSummary: [],
-        koreanSummary: []
+        englishSummary: [
+          '• It acts as the head office of the brain, handling high-level thought, logical reasoning, and controlling emotions.',
+          '• It can\'t function well until it warms up.',
+          '• It is related to the amygdala because it controls the amygdala\'s emotional reactions, acting as a brake pedal.'
+        ],
+        koreanSummary: [
+          '• 이곳(전전두엽 피질)은 뇌의 본부 역할을 하며, 고차원적 사고와 논리적 추론을 처리하고 감정을 조절합니다.',
+          '• 이곳은 충분히 워밍업(활성화)되기 전까지는 제 기능을 잘 수행할 수 없습니다.',
+          '• 이곳은 편도체와 관련이 있는데, 브레이크 페달과 같은 역할을 하며 편도체의 감정적 반응을 조절하기 때문입니다.'
+        ]
       },
       cerebral_cortex: {
         id: 'cerebral_cortex',
@@ -462,8 +491,14 @@
           { word: 'emotional reaction', meaning: '감정적 반응' },
           { word: 'gas pedal', meaning: '가속 페달 (감정·위협 반응 촉진)' }
         ],
-        englishSummary: [],
-        koreanSummary: []
+        englishSummary: [
+          '• It is a deep emotional brain center.',
+          '• Without sleep, the connection between the prefrontal cortex and the amygdala is broken.'
+        ],
+        koreanSummary: [
+          '• 이곳(편도체)은 뇌 깊숙한 곳에 위치한 감정의 중추입니다.',
+          '• 수면이 부족하면 전전두엽 피질과 편도체 사이의 연결이 끊어집니다.'
+        ]
       },
       diencephalon: {
         id: 'diencephalon',
@@ -510,10 +545,19 @@
         definitionEn: 'A seahorse-shaped structure in the temporal lobe essential for consolidating short-term experiences into long-term memories and supporting learning.',
         definitionKo: '측두엽에 위치한 해마 모양의 구조로, 단기적인 경험을 장기 기억으로 통합하고 학습을 지원하는 데 필수적인 역할을 합니다.',
         vocab: [
-          { word: 'storage', meaning: '저장소 (기억 저장)' }
+          { word: 'storage', meaning: '저장소 (기억 저장)' },
+          { word: 'interference forgetting', meaning: '간섭 망각 (새 기억과 기존 기억의 충돌로 인한 망각)' },
+          { word: 'reservoir', meaning: '저장소, 비축고' },
+          { word: 'memorize', meaning: '기억하다, 암기하다' }
         ],
-        englishSummary: [],
-        koreanSummary: []
+        englishSummary: [
+          '• It offers a short-term reservoir or temporary information store.',
+          '• It has a limited storage capacity, so when it exceeds its capacity, it might not be able to add more information, instead overwriting one memory with another.'
+        ],
+        koreanSummary: [
+          '• 이곳(해마)은 단기 저장소 또는 임시 정보 보관소의 역할을 합니다.',
+          '• 저장 용량이 제한되어 있어서 용량을 초과하면 더 많은 정보를 추가하지 못하고 대신 한 기억을 다른 기억으로 덮어쓸 수 있습니다.'
+        ]
       }
     };
 
@@ -530,6 +574,7 @@
     let definitionLang = 'en'; // 'en' | 'ko'
     let isSleepDeprived = false;
     let isHippocampusMemoOpen = false;
+    let isConnectionMemoOpen = false;
 
     // 2. 수면 부족 ON/OFF 토글
     function toggleSleepDeprivation() {
@@ -550,8 +595,12 @@
       const label = document.getElementById('sleep-label');
       const intactLine = document.getElementById('connection-intact-line');
       const severedGroup = document.getElementById('connection-severed-group');
-      const tooltipTitle = document.getElementById('tooltip-title');
-      const tooltipDesc = document.getElementById('tooltip-desc');
+      const bubbleBadge = document.getElementById('connection-bubble-badge');
+      const bubbleIcon = document.getElementById('connection-bubble-icon');
+      const bubbleArrow = document.getElementById('connection-bubble-arrow');
+      const memoBox = document.getElementById('connection-memo');
+      const memoTitle = document.getElementById('connection-memo-title');
+      const memoContent = document.getElementById('connection-memo-content');
 
       if (!btn || !dot || !label) return;
 
@@ -563,12 +612,17 @@
         if (intactLine) intactLine.classList.add('hidden');
         if (severedGroup) severedGroup.classList.remove('hidden');
 
-        if (tooltipTitle) {
-          tooltipTitle.className = 'flex items-center gap-1 text-[10px] font-bold text-rose-300';
-          tooltipTitle.innerHTML = '<span>⚠️</span><span>Connection Severed</span>';
+        if (bubbleBadge) bubbleBadge.className = 'relative flex items-center justify-center w-8 h-8 rounded-full bg-rose-600 text-white font-extrabold text-sm shadow-md border-2 border-white';
+        if (bubbleIcon) bubbleIcon.textContent = '!';
+        if (bubbleArrow) bubbleArrow.className = 'absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-rose-600 border-r-2 border-b-2 border-white rotate-45';
+
+        if (memoBox) memoBox.className = `${isConnectionMemoOpen ? '' : 'hidden '}absolute inset-x-2.5 bottom-2.5 z-30 rounded-xl bg-white/95 backdrop-blur-xs border border-rose-300 shadow-lg p-3 text-left`;
+        if (memoTitle) {
+          memoTitle.className = 'inline-flex items-center gap-1 text-[11px] font-bold text-rose-700';
+          memoTitle.innerHTML = '<span>⚠️</span><span>Connection Severed</span>';
         }
-        if (tooltipDesc) {
-          tooltipDesc.textContent = '수면 부족으로 전전두엽 피질과 편도체 사이의 연결이 끊어졌습니다.';
+        if (memoContent) {
+          memoContent.textContent = 'It is hard to hold back our primitive impulses.';
         }
       } else {
         btn.className = 'absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200/90 bg-white/90 backdrop-blur-xs text-slate-600 hover:bg-white hover:text-slate-900 transition-all shadow-2xs';
@@ -578,46 +632,77 @@
         if (intactLine) intactLine.classList.remove('hidden');
         if (severedGroup) severedGroup.classList.add('hidden');
 
-        if (tooltipTitle) {
-          tooltipTitle.className = 'flex items-center gap-1 text-[10px] font-bold text-sky-300';
-          tooltipTitle.innerHTML = '<span>🔗</span><span>Prefrontal Cortex ↔ Amygdala</span>';
+        if (bubbleBadge) bubbleBadge.className = 'relative flex items-center justify-center w-8 h-8 rounded-full bg-sky-600 text-white font-extrabold text-sm shadow-md border-2 border-white';
+        if (bubbleIcon) bubbleIcon.textContent = '🔗';
+        if (bubbleArrow) bubbleArrow.className = 'absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-sky-600 border-r-2 border-b-2 border-white rotate-45';
+
+        if (memoBox) memoBox.className = `${isConnectionMemoOpen ? '' : 'hidden '}absolute inset-x-2.5 bottom-2.5 z-30 rounded-xl bg-white/95 backdrop-blur-xs border border-sky-300 shadow-lg p-3 text-left`;
+        if (memoTitle) {
+          memoTitle.className = 'inline-flex items-center gap-1 text-[11px] font-bold text-sky-700';
+          memoTitle.innerHTML = '<span>🔗</span><span>Prefrontal Cortex ↔ Amygdala</span>';
         }
-        if (tooltipDesc) {
-          tooltipDesc.textContent = '전전두엽 피질과 편도체 사이의 신경 연결 경로입니다.';
+        if (memoContent) {
+          memoContent.textContent = 'a strong coupling between the prefrontal cortex and the amygdala';
         }
       }
     }
 
-    // 3. 전전두엽 피질 ↔ 편도체 연결선 툴팁 제어
-    function showConnectionTooltip(event) {
-      const tooltip = document.getElementById('connection-tooltip');
-      if (!tooltip) return;
-      tooltip.classList.remove('hidden');
-      moveConnectionTooltip(event);
+    // 3. 전전두엽 피질 ↔ 편도체 연결선 호버 말풍선 및 클릭 메모 제어
+    function showConnectionBubble(event) {
+      const bubble = document.getElementById('connection-question-bubble');
+      if (!bubble) return;
+      bubble.classList.remove('hidden');
+      moveConnectionBubble(event);
     }
 
-    function moveConnectionTooltip(event) {
+    function moveConnectionBubble(event) {
       const stage = document.getElementById('diagram-stage');
-      const tooltip = document.getElementById('connection-tooltip');
-      if (!stage || !tooltip) return;
+      const bubble = document.getElementById('connection-question-bubble');
+      if (!stage || !bubble) return;
 
       const rect = stage.getBoundingClientRect();
       const offsetX = event.clientX - rect.left;
       const offsetY = event.clientY - rect.top;
 
-      const tooltipWidth = tooltip.offsetWidth || 190;
-      const tooltipHeight = tooltip.offsetHeight || 64;
+      const left = Math.min(Math.max(8, offsetX - 16), rect.width - 40);
+      const top = Math.min(Math.max(8, offsetY - 42), rect.height - 44);
 
-      const left = Math.min(Math.max(8, offsetX + 10), rect.width - tooltipWidth - 8);
-      const top = Math.min(Math.max(8, offsetY - tooltipHeight / 2), rect.height - tooltipHeight - 8);
-
-      tooltip.style.left = `${left}px`;
-      tooltip.style.top = `${top}px`;
+      bubble.style.left = `${left}px`;
+      bubble.style.top = `${top}px`;
     }
 
-    function hideConnectionTooltip() {
-      const tooltip = document.getElementById('connection-tooltip');
-      if (tooltip) tooltip.classList.add('hidden');
+    function hideConnectionBubble() {
+      const bubble = document.getElementById('connection-question-bubble');
+      if (bubble) bubble.classList.add('hidden');
+    }
+
+    function handleConnectionClick(event) {
+      if (event) event.stopPropagation();
+
+      // 해마 메모가 열려 있으면 닫아서 겹치지 않게 처리
+      if (isHippocampusMemoOpen) {
+        isHippocampusMemoOpen = false;
+        renderHippocampusMemo();
+      }
+
+      isConnectionMemoOpen = !isConnectionMemoOpen;
+      renderConnectionMemo();
+    }
+
+    function renderConnectionMemo() {
+      const memoBox = document.getElementById('connection-memo');
+      if (!memoBox) return;
+      if (isConnectionMemoOpen) {
+        memoBox.classList.remove('hidden');
+      } else {
+        memoBox.classList.add('hidden');
+      }
+    }
+
+    function closeConnectionMemo(event) {
+      if (event) event.stopPropagation();
+      isConnectionMemoOpen = false;
+      renderConnectionMemo();
     }
 
     // 3-1. 수면 부족 시 해마 말풍선(?) 및 클릭 메모 제어
@@ -655,6 +740,10 @@
       if (event) event.stopPropagation();
 
       if (isSleepDeprived) {
+        if (isConnectionMemoOpen) {
+          isConnectionMemoOpen = false;
+          renderConnectionMemo();
+        }
         if (currentRegionId === 'hippocampus') {
           isHippocampusMemoOpen = !isHippocampusMemoOpen;
         } else {
